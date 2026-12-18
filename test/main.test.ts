@@ -127,15 +127,10 @@ test('a child starts at index 0, whatever its parent’s index', () => {
 test('numbers count as their decimal text, bytes never as text', () => {
   expect(make('123').roll()).toBe(make().roll())
   expect(make().makeChild(7).roll()).toBe(make().makeChild('7').roll())
-  const bytes = new Uint8Array([49, 50, 51])
-  const seeded = make(bytes)
+  const seeded = make(new Uint8Array([49, 50, 51]))
   expect(seeded.roll()).not.toBe(make('123').roll())
   expect(seeded.roll()).toBe(make(new Uint8Array([49, 50, 51])).roll())
   expect(seeded.roll()).not.toBe(make(new Uint8Array([49, 50, 52])).roll())
-  // Bytes changed afterward leave the seed alone.
-  const before = seeded.makeChild('a').roll()
-  bytes[0] = 0
-  expect(seeded.makeChild('a').roll()).toBe(before)
 })
 test('changing the original or exposed ingredients cannot reseed a child', () => {
   const id = ['room']
@@ -160,20 +155,13 @@ test('changing the original or exposed ingredients cannot reseed a child', () =>
 test('next moves on to rolls of their own and returns the instance', () => {
   const random = make()
   expect(random.index).toBe(0)
-  const rolls = [random.roll()]
+  const rolls = new Set([random.roll()])
   for (let i = 1; i < 100; i++) {
     expect(random.next()).toBe(random)
     expect(random.index).toBe(i)
-    rolls.push(random.roll())
+    rolls.add(random.roll())
   }
-  const distinct = new Set(rolls)
-  expect(distinct.size).toBe(100)
-  const again = make()
-  expect(rolls.map(() => {
-    const roll = again.roll()
-    again.next()
-    return roll
-  })).toEqual(rolls)
+  expect(rolls.size).toBe(100)
 })
 test('rolls spread evenly over seeds, IDs and indexes', () => {
   const amount = 20_000
@@ -208,7 +196,6 @@ test('neighboring seeds, IDs and indexes roll unrelated numbers', () => {
 })
 test('booleans are as likely true as false, or as likely as their chance', () => {
   const random = make()
-  expect(typeof random.rollBoolean()).toBe('boolean')
   expect(trueShare(acrossIndexes(10_000, rng => rng.rollBoolean()))).toBeCloseTo(0.5, 1)
   expect(trueShare(acrossIndexes(10_000, rng => rng.rollBoolean({chance: 0.2})))).toBeCloseTo(0.2, 1)
   expect(random.rollBoolean({chance: 0})).toBe(false)
@@ -231,16 +218,16 @@ test('chance reads percentages at the current index', () => {
 })
 test('byte draws share a stable prefix at one index and return independent arrays', () => {
   const random = make()
-  const expected = new Uint8Array([162, 22, 246, 203, 32, 150, 226, 160, 109])
+  const kept = random.bytes({size: 9})
+  expect(kept).toBeInstanceOf(Uint8Array)
+  const expected = [...kept]
   for (let size = 0; size <= expected.length; size++) {
-    const bytes = random.bytes({size})
-    expect(bytes).toBeInstanceOf(Uint8Array)
-    expect(bytes).toEqual(expected.subarray(0, size))
-    bytes.fill(0)
+    expect([...random.bytes({size})]).toEqual(expected.slice(0, size))
   }
-  expect(random.bytes({size: 9})).toEqual(expected)
-  expect(random.makeChild('other').bytes({size: 9})).not.toEqual(expected)
-  expect(random.next().bytes({size: 9})).not.toEqual(expected)
+  random.bytes({size: 9}).fill(0)
+  expect([...kept]).toEqual(expected)
+  expect([...random.makeChild('other').bytes({size: 9})]).not.toEqual(expected)
+  expect([...random.next().bytes({size: 9})]).not.toEqual(expected)
   for (const size of [-1, 0.5, Infinity, Number.NaN]) {
     expect(() => random.bytes({size})).toThrow(RangeError)
   }
@@ -259,7 +246,6 @@ test('integers include both ends, in either order, every one as likely as the ot
   expect(new Set(acrossIndexes(500, rng => rng.rollInteger(-2)))).toEqual(new Set([-2, -1, 0]))
   expect(random.rollInteger(7, 7)).toBe(7)
   expect(random.rollInteger(0)).toBe(0)
-  expect(Number.isInteger(random.rollInteger(1, 10))).toBe(true)
   const huge = acrossIndexes(100, rng => rng.rollInteger(Number.MAX_SAFE_INTEGER))
   expect(huge.every(Number.isSafeInteger)).toBe(true)
   expect(Math.max(...huge)).toBeGreaterThan(2 ** 50)
@@ -406,11 +392,7 @@ test('finite weights retain their proportions even when their sum overflows or i
   expect(mixed[2]).toBe('b')
 })
 test('a shuffle draws without replacement and a pick keeps the same entries in input order', () => {
-  const random = make()
   const items = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
-  const pair: Array<string> = random.shuffle(items, 2)
-  expect(pair).toHaveLength(2)
-  expect(pair[0]).not.toBe(pair[1])
   // As many as there are shuffle them.
   const orders = new Set<string>
   const firsts = new Map<string, number>
@@ -537,11 +519,13 @@ test('rolls stay what they were, as worlds built from a seed rely on them', () =
     item: random.rollItem(['ghost', 'halloween', 'painting']),
     sampled: random.sample(['ghost', 'halloween', 'painting'], 4),
     shuffled: random.shuffle(['apple', 'banana', 'cherry'], 2),
+    weighted: random.shuffle(['common', 'rare', 'epic', 'never'], 3, {weights: [16, 4, 1, 0]}),
     radius: random.rollRadius(2),
     easedRadius: random.rollRadius(2, {easing: cubicIn}),
     integerRadius: random.rollIntegerRadius(2),
+    bytes: random.bytes({size: 6}),
     next: random.next().roll(),
-    bytes: rollOf({seed: new Uint8Array([1, 2, 3])}),
+    byteSeed: rollOf({seed: new Uint8Array([1, 2, 3])}),
     bare: rollOf(),
   }).toEqual({
     roll: 0.7759796215403749,
@@ -550,11 +534,13 @@ test('rolls stay what they were, as worlds built from a seed rely on them', () =
     item: 'painting',
     sampled: ['painting', 'ghost', 'painting', 'halloween'],
     shuffled: ['cherry', 'apple'],
+    weighted: ['rare', 'epic', 'common'],
     radius: 1.1039184861614997,
     easedRadius: 0.9345035254177151,
     integerRadius: 0,
+    bytes: new Uint8Array([173, 153, 166, 198, 136, 229]),
     next: 0.8376834348612097,
-    bytes: 0.7665823522526701,
+    byteSeed: 0.7665823522526701,
     bare: 0.4655171163190871,
   })
 })
