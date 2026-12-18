@@ -38,7 +38,7 @@ export default class IngredientHash {
     return this
   }
 
-  /** A copy to add other ingredients to, which leaves this one as it is. */
+  /** a copy to add other ingredients to, which leaves this one as it is */
   clone() {
     const copy = new IngredientHash
     copy.h1 = this.h1
@@ -48,7 +48,7 @@ export default class IngredientHash {
     return copy
   }
 
-  /** The hash of the ingredients so far as four unsigned 32-bit integers, which leaves this one as it is. */
+  /** the hash of the ingredients so far as four unsigned 32-bit integers, which leaves this one as it is */
   finish(): [number, number, number, number] {
     let {h1, h2, h3, h4} = this
     h1 = Math.imul(h3 ^ h1 >>> 18, 597_399_067)

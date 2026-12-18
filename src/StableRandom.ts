@@ -25,7 +25,7 @@ export type RollItemOptions<Item> = {
   weights?: ((item: Item, index: number) => number) | ReadonlyArray<number> | undefined
 }
 export type RollOptions = {
-  /** reshapes the uniform roll in [0, 1); for a radius, shapes the distance from zero. */
+  /** reshapes the uniform roll in [0, 1); for radiuses and variations, it shapes the distance from the center instead */
   easing?: ((t: number) => number) | undefined
 }
 
@@ -66,7 +66,7 @@ export default class StableRandom {
     }
   }
 
-  /** The frozen chain of IDs, including those of every parent. */
+  /** the frozen chain of IDs, including those of every parent */
   get ids() {
     return this.chain
   }
@@ -76,12 +76,12 @@ export default class StableRandom {
     return this.position
   }
 
-  /** The original seed. A byte seed is returned by value so a caller cannot change future children. */
+  /** the original seed; a byte seed comes as a fresh copy, so changing it cannot reseed future children */
   get seed() {
     return this.seedValue instanceof Uint8Array ? new Uint8Array(this.seedValue) : this.seedValue
   }
 
-  /** A fresh array of `size` bytes. A larger draw continues the same byte sequence. */
+  /** a fresh array of `size` bytes; a larger draw at the same index extends the same sequence */
   bytes({size}: BytesOptions) {
     if (!Number.isSafeInteger(size) || size < 0) {
       throw new RangeError(`A byte count has to be a nonnegative safe integer, got ${size}.`)
@@ -89,7 +89,7 @@ export default class StableRandom {
     return this.makeStream().bytes(size)
   }
 
-  /** `true` with the given percentage chance, from 0 for never to 100 for always. */
+  /** `true` with the given percentage chance, from 0 for never to 100 for always */
   chance(percentage = 50) {
     return this.rollBoolean({chance: percentage / 100})
   }
@@ -111,21 +111,21 @@ export default class StableRandom {
     return this
   }
 
-  /** A random subset in input order. Whole copies of the input precede any remaining picks. */
+  /** a random subset in input order; whole copies of the input precede any remaining picks */
   pick<const Item>(items: ReadonlyArray<Item>, amount = 1, options?: RollItemOptions<Item>) {
     checkAmount(items.length, amount)
     const draw = makeIndexDraw(items, options?.weights, amount)
     return withFullCopies(items, amount, take => draw(this.makeStream(), take).toSorted((a, b) => a - b).map(index => items[index]))
   }
 
-  /** A uniform float from 0 up to, but not including, 1, or the result of applying `easing` to that float. */
+  /** a uniform float from 0 up to, but not including, 1, or the result of applying `easing` to that float */
   roll(options?: RollOptions) {
     const value = this.makeStream().float()
     const easing = options?.easing
     return easing ? easing(value) : value
   }
 
-  /** `true` or `false`, both as likely unless `chance` says otherwise. */
+  /** `true` or `false`, both as likely unless `chance` says otherwise */
   rollBoolean(options?: RollBooleanOptions) {
     const chance = options?.chance ?? 0.5
     if (!(chance >= 0 && chance <= 1)) {
@@ -133,9 +133,10 @@ export default class StableRandom {
     }
     return this.makeStream().boolean(chance)
   }
-  /** An integer from 0 to `limit`, both included; a negative limit rolls from it up to 0. */
+
+  /** an integer from 0 to `limit`, both included; a negative limit rolls from it up to 0 */
   rollInteger(limit: number, options?: RollOptions): number
-  /** An integer between `from` and `to`, both included, in either order. */
+  /** an integer between `from` and `to`, both included, in either order */
   rollInteger(from: number, to: number, options?: RollOptions): number
   rollInteger(from: number, to: RollOptions | number = 0, options?: RollOptions) {
     if (typeof to !== 'number') {
@@ -153,19 +154,19 @@ export default class StableRandom {
     return lowest + Math.min(span, Math.floor(eased * size))
   }
 
-  /** An integer from −`radius` to `radius`, both included. */
+  /** an integer from −`radius` to `radius`, both included */
   rollIntegerRadius(radius: number) {
     return this.rollInteger(-radius, radius)
   }
 
-  /** One of the items, each as likely as the others unless `weights` say otherwise. */
+  /** one of the items, each as likely as the others unless `weights` say otherwise */
   rollItem<const Item>(items: ReadonlyArray<Item>, options?: RollItemOptions<Item>) {
     checkAmount(items.length, 1)
     const draw = makeItemDraw(items, options?.weights, 1)
     return draw(this.makeStream())
   }
 
-  /** A signed offset within `radius`. With easing, rolls the distance from zero and the direction independently. */
+  /** a signed offset within `radius`; with easing, the distance from zero and the direction are rolled independently */
   rollRadius(radius: number, options?: RollOptions) {
     if (!Number.isFinite(radius)) {
       throw new RangeError(`A radius has to be finite, got ${radius}.`)
@@ -175,13 +176,13 @@ export default class StableRandom {
     if (easing) {
       const stream = this.makeStream()
       const distance = stream.boundedFloat(easing) * reach
+      // Adding 0 turns −0 into 0, here and below.
       return (stream.boolean() ? -distance : distance) + 0
     }
-    // Adding 0 turns the −0 of a radius of 0 into 0.
     return (this.roll() * 2 - 1) * reach + 0
   }
 
-  /** Independent draws with replacement, in draw order. */
+  /** independent draws with replacement, in draw order */
   sample<const Item>(items: ReadonlyArray<Item>, amount = items.length, options?: RollItemOptions<Item>) {
     checkAmount(items.length, amount)
     const draw = makeItemDraw(items, options?.weights, Math.min(amount, 1))
@@ -189,7 +190,7 @@ export default class StableRandom {
     return Array.from({length: amount}, () => draw(stream))
   }
 
-  /** Draws in random order without replacement, starting a fresh shuffle whenever the input runs out. */
+  /** draws without replacement in random order, starting a fresh shuffle whenever the input runs out */
   shuffle<const Item>(items: ReadonlyArray<Item>, amount = items.length, options?: RollItemOptions<Item>) {
     checkAmount(items.length, amount)
     const draw = makeIndexDraw(items, options?.weights, amount)
@@ -203,7 +204,7 @@ export default class StableRandom {
     return result
   }
 
-  /** A contiguous slice with a uniformly drawn start. Whole copies of the input precede any remaining slice. */
+  /** a contiguous slice from a uniformly drawn start; whole copies of the input precede any remaining slice */
   slice<const Item>(items: ReadonlyArray<Item>, amount = 1) {
     checkAmount(items.length, amount)
     return withFullCopies(items, amount, take => {
@@ -220,7 +221,7 @@ export default class StableRandom {
     return base + this.rollRadius(delta, options)
   }
 
-  /** An integer within `delta` of `base`, both ends included. Easing shapes the distance from `base`. */
+  /** an integer within `delta` of `base`, both ends included; easing shapes the distance from `base` */
   varyInteger(base: number, delta: number, options?: RollOptions) {
     if (!Number.isSafeInteger(base) || !Number.isSafeInteger(delta)) {
       throw new RangeError(`An integer base and delta have to be safe integers, got ${base} and ${delta}.`)
@@ -231,7 +232,7 @@ export default class StableRandom {
       return this.rollInteger(from, to)
     }
     const radius = integerSpan(from, to) / 2
-    // Half of the base’s bin lies on each side. The outermost bins each need a full unit too.
+    // Rounding the distance gives the base half a unit on each side, so the radius grows by half a unit to give the outermost bins a full unit too.
     const offset = this.rollRadius(radius + 0.5, options)
     const distance = Math.min(radius, Math.round(Math.abs(offset)))
     return base + Math.sign(offset) * distance

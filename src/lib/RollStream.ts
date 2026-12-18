@@ -2,7 +2,7 @@ const warmupRounds = 15
 const mantissa = 2 ** 53
 
 /**
- * The numbers one roll draws, as many as it needs: Chris Doty-Humphrey’s sfc32, which passes PractRand, started from 128 bits of state.
+ * the numbers one roll draws, as many as it needs: Chris Doty-Humphrey’s sfc32, which passes PractRand, started from 128 bits of state
  */
 export default class RollStream {
   private a: number
@@ -20,7 +20,7 @@ export default class RollStream {
     }
   }
 
-  /** An integer from 0 up to, but not including, `size`, every one as likely as the others; `size` may be anything from 1 to 2 ** 53. */
+  /** an integer from 0 up to, but not including, `size`, every one as likely as the others; `size` may be anything from 1 to 2 ** 53 */
   below(size: number) {
     // Whatever lies past the last whole multiple of the size would favor the lowest results.
     const limit = mantissa - mantissa % size
@@ -31,12 +31,12 @@ export default class RollStream {
     return drawn % size
   }
 
-  /** A fresh draw with the given probability of being true. */
+  /** a draw that is `true` with the given probability */
   boolean(chance = 0.5) {
     return this.float() < chance
   }
 
-  /** An eased draw clamped to [0, 1] for mapping to a bounded range. */
+  /** an eased draw clamped to [0, 1] for mapping to a bounded range */
   boundedFloat(easing: (t: number) => number) {
     const eased = easing(this.float())
     if (!Number.isFinite(eased)) {
@@ -59,19 +59,19 @@ export default class RollStream {
     return bytes
   }
 
-  /** A float from 0 up to, but not including, 1, with all 53 bits a float holds between them. */
+  /** a float from 0 up to, but not including, 1, with all 53 bits a float holds between them */
   float() {
     return this.integer() / mantissa
   }
 
-  /** An integer from 0 up to, but not including, 2 ** 53. */
+  /** an integer from 0 up to, but not including, 2 ** 53 */
   private integer() {
     const high = this.word() >>> 5
     const low = this.word() >>> 6
     return high * 2 ** 26 + low
   }
 
-  /** The next unsigned 32-bit integer. */
+  /** the next unsigned 32-bit integer */
   private word() {
     const sum = this.a + this.b + this.d >>> 0
     this.d = this.d + 1 >>> 0
