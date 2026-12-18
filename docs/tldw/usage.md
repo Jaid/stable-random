@@ -33,7 +33,7 @@ Every roll is made from the same ingredients:
 
 In the example above, `vesperRandom` rolls from the seed `123`, the ID chain `['slop-gallery', 'vesper', 'orbs']` and the index `0`.
 
-Each ingredient counts on its own, so `['ab', 'c']` and `['a', 'bc']` are different chains, an ID never stands in for a seed, and bytes never equal a string. A number counts as its decimal text, so the ID `7` is the ID `'7'` and the seed `123` is the seed `'123'`, like a seed read from a URL.
+Each ingredient counts on its own, so `['ab', 'c']` and `['a', 'bc']` are different chains, an ID never stands in for a seed and bytes never equal a string. A number counts as its decimal text, so the ID `7` is the ID `'7'` and the seed `123` is the seed `'123'`, like a seed read from a URL.
 
 ## Rolling
 
