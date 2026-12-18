@@ -11,13 +11,11 @@
     "url": "git+https://github.com/Jaid/stable-random.git"
   },
   "exports": {
-    ".": {
-      "default": "./src/main.ts"
-    }
+    ".": "./src/main.ts"
   },
   "scripts": {
     "build": "bun run readme && bundil",
-    "lint": "eslint . --max-warnings 0",
+    "lint": "bunx --bun eslint . --max-warnings 0",
     "readme": "bun tldw",
     "test": "bun test --max-concurrency 1 ./test",
     "typecheck": "bun node_modules/typescript-native/bin/tsc --noEmit"
