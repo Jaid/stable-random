@@ -15,6 +15,8 @@ export type StableRandomOptions = {
   /** the first IDs of the chain, one or several */
   id?: Arrayable<StableId> | undefined
   seed?: StableSeed | undefined
+  /** how many outputs every roll discards before its first draw, by default 10, the fewest after which a single changed bit of the hashed ingredients affects every output bit; children inherit it */
+  warmup?: number | undefined
 }
 export type RollBooleanOptions = {
   /** how likely `true` is, from 0 for never to 1 for always, by default 0.5 */
@@ -29,6 +31,7 @@ export type RollOptions = {
   easing?: ((t: number) => number) | undefined
 }
 
+const defaultWarmup = 10
 const toArray = <Value>(value: Arrayable<Value>) => (Array.isArray(value) ? [...value as ReadonlyArray<Value>] : [value as Value])
 const isId = (value: unknown): value is StableId => typeof value === 'number' || typeof value === 'string'
 const integerSpan = (from: number, to: number) => {
@@ -48,8 +51,9 @@ export default class StableRandom {
   private readonly hash: IngredientHash
   private position = 0
   private readonly seedValue: StableSeed | undefined
+  private readonly warmupRounds: number
 
-  constructor({id = [], seed}: StableRandomOptions = {}) {
+  constructor({id = [], seed, warmup = defaultWarmup}: StableRandomOptions = {}) {
     const ids = toArray(id)
     if (!ids.every(isId)) {
       throw new TypeError('An ID has to be a number or a string.')
@@ -57,6 +61,10 @@ export default class StableRandom {
     if (seed !== undefined && !isId(seed) && !(seed instanceof Uint8Array)) {
       throw new TypeError('A seed has to be a number, a string or a Uint8Array.')
     }
+    if (!Number.isSafeInteger(warmup) || warmup < 0) {
+      throw new RangeError(`A warm-up has to be a nonnegative safe integer, got ${warmup}.`)
+    }
+    this.warmupRounds = warmup
     this.chain = Object.freeze(ids)
     this.seedValue = seed instanceof Uint8Array ? new Uint8Array(seed) : seed
     this.hash = new IngredientHash
@@ -81,6 +89,11 @@ export default class StableRandom {
     return this.seedValue instanceof Uint8Array ? new Uint8Array(this.seedValue) : this.seedValue
   }
 
+  /** how many outputs every roll discards before its first draw */
+  get warmup() {
+    return this.warmupRounds
+  }
+
   /** a fresh array of `size` bytes; a larger draw at the same index extends the same sequence */
   bytes({size}: BytesOptions) {
     if (!Number.isSafeInteger(size) || size < 0) {
@@ -95,13 +108,14 @@ export default class StableRandom {
   }
 
   /**
-   * Another chain of the same seed with `id` after the IDs of this one, which rolls independently of this one and of every other chain. Several IDs at once make the same child as one child after the other.
+   * Another chain of the same seed and warm-up with `id` after the IDs of this one, which rolls independently of this one and of every other chain. Several IDs at once make the same child as one child after the other.
    * It starts at index 0, whatever the index of this one, so a child only depends on its IDs, never on when it was made.
    */
   makeChild(id: Arrayable<StableId>) {
     return new StableRandom({
       id: [...this.ids, ...toArray(id)],
       seed: this.seedValue,
+      warmup: this.warmupRounds,
     })
   }
 
@@ -240,6 +254,6 @@ export default class StableRandom {
 
   /** Every roll starts its own stream at the current index. */
   private makeStream() {
-    return new RollStream(this.hash.clone().absorb(this.position).finish())
+    return new RollStream(this.hash.clone().absorb(this.position).finish(), this.warmupRounds)
   }
 }

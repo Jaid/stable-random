@@ -31,7 +31,7 @@ const random = new StableRandom({
 })
 
 const vesperRandom = random.makeChild(['vesper', 'orbs'])
-vesperRandom.shuffle(['ghost', 'halloween', 'painting']) // ['painting', 'ghost', 'halloween']
+vesperRandom.shuffle(['ghost', 'halloween', 'painting']) // ['painting', 'halloween', 'ghost']
 
 random.roll() // a float from 0 up to, but not including, 1
 random.rollBoolean() // true or false
@@ -113,13 +113,22 @@ A child starts at index 0, whatever the index of its parent, so it only depends 
 const waveRandom = random.makeChild(['wave', waveNumber])
 ```
 
-`ids`, `seed` and `index` tell what an instance rolls from. The ID list is frozen and reading a byte seed returns a fresh copy.
+`ids`, `seed`, `index` and `warmup` tell what an instance rolls from. The ID list is frozen and reading a byte seed returns a fresh copy.
 
 ### Stability
 
-The same ingredients roll the same results on every machine and in every runtime. A test pins them, as saved seeds rely on them; an update that changes them is a breaking one.
+The same ingredients and warm-up roll the same results on every machine and in every runtime. A test pins them, as saved seeds rely on them; an update that changes them is a breaking one.
 
-The ingredients are hashed to 128 bits with [cyrb128](https://github.com/bryc/code/blob/master/jshash/PRNGs.md), from which [sfc32](https://pracrand.sourceforge.net/RNG_engines.txt) draws the numbers of a roll.
+The ingredients are hashed to 128 bits with [cyrb128](https://github.com/bryc/code/blob/master/jshash/PRNGs.md), from which [sfc32](https://pracrand.sourceforge.net/RNG_engines.txt) draws the numbers of a roll after discarding its first outputs. The constructor’s `warmup` sets how many, 10 by default: the fewest after which a single changed bit of the hash affects every output bit. Fewer roll faster but leave the quality to the hash; with none, rolls of neighboring indexes are measurably related. A child inherits the warm-up of its parent.
+
+Version 0.1.0 always discarded 15 outputs, so `warmup: 15` keeps its results:
+
+```typescript
+const random = new StableRandom({
+  seed: 123,
+  warmup: 15,
+})
+```
 
 ## license
 

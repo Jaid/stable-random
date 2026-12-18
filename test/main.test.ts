@@ -510,6 +510,26 @@ test('anything but numbers and strings as IDs and anything but numbers, strings 
   expect(() => new StableRandom({seed: {} as unknown as string})).toThrow(TypeError)
   expect(() => new StableRandom({seed: [1, 2] as unknown as string})).toThrow(TypeError)
 })
+test('the warm-up decides every roll and children inherit it', () => {
+  expect(make().warmup).toBe(10)
+  const random = new StableRandom({
+    id: 'slop-gallery',
+    seed: 123,
+    warmup: 15,
+  })
+  const child = random.makeChild(['vesper', 'orbs'])
+  expect(child.warmup).toBe(15)
+  // 0.1.0 always discarded 15 outputs, so this is what it rolled.
+  expect(child.roll()).toBe(0.7759796215403749)
+  const rolls = new Set([0, 1, 10, 15].map(warmup => rollOf({
+    seed: 123,
+    warmup,
+  })))
+  expect(rolls.size).toBe(4)
+  for (const warmup of [-1, 0.5, Number.NaN, Infinity]) {
+    expect(() => new StableRandom({warmup})).toThrow(RangeError)
+  }
+})
 test('rolls stay what they were, as worlds built from a seed rely on them', () => {
   const random = make().makeChild(['vesper', 'orbs'])
   expect({
@@ -528,19 +548,19 @@ test('rolls stay what they were, as worlds built from a seed rely on them', () =
     byteSeed: rollOf({seed: new Uint8Array([1, 2, 3])}),
     bare: rollOf(),
   }).toEqual({
-    roll: 0.7759796215403749,
+    roll: 0.8621538389681802,
     boolean: false,
-    integer: 3,
+    integer: 9,
     item: 'painting',
-    sampled: ['painting', 'ghost', 'painting', 'halloween'],
-    shuffled: ['cherry', 'apple'],
-    weighted: ['rare', 'epic', 'common'],
-    radius: 1.1039184861614997,
-    easedRadius: 0.9345035254177151,
-    integerRadius: 0,
-    bytes: new Uint8Array([173, 153, 166, 198, 136, 229]),
-    next: 0.8376834348612097,
-    byteSeed: 0.7665823522526701,
-    bare: 0.4655171163190871,
+    sampled: ['painting', 'halloween', 'ghost', 'ghost'],
+    shuffled: ['cherry', 'banana'],
+    weighted: ['rare', 'common', 'epic'],
+    radius: 1.4486153558727208,
+    easedRadius: -1.281693833143683,
+    integerRadius: 1,
+    bytes: new Uint8Array([33, 29, 182, 220, 180, 217]),
+    next: 0.389427379867616,
+    byteSeed: 0.2731447303891005,
+    bare: 0.7878380431259568,
   })
 })

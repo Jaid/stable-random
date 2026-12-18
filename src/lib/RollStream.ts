@@ -1,8 +1,7 @@
-const warmupRounds = 15
 const mantissa = 2 ** 53
 
 /**
- * the numbers one roll draws, as many as it needs: Chris Doty-Humphrey’s sfc32, which passes PractRand, started from 128 bits of state
+ * the numbers one roll draws, as many as it needs: Chris Doty-Humphrey’s sfc32, which passes PractRand, started from 128 bits of state and warmed up by discarding its first `warmup` outputs
  */
 export default class RollStream {
   private a: number
@@ -10,12 +9,12 @@ export default class RollStream {
   private c: number
   private d: number
 
-  constructor([a, b, c, d]: readonly [number, number, number, number]) {
+  constructor([a, b, c, d]: readonly [number, number, number, number], warmup: number) {
     this.a = a
     this.b = b
     this.c = c
     this.d = d
-    for (let i = 0; i < warmupRounds; i++) {
+    for (let i = 0; i < warmup; i++) {
       this.word()
     }
   }
