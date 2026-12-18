@@ -13,20 +13,20 @@ export type StableId = number | string
 export type StableSeed = Uint8Array | number | string
 export type StableRandomOptions = {
   /** the first IDs of the chain, one or several */
-  id?: Arrayable<StableId>
-  seed?: StableSeed
+  id?: Arrayable<StableId> | undefined
+  seed?: StableSeed | undefined
 }
 export type RollBooleanOptions = {
   /** how likely `true` is, from 0 for never to 1 for always, by default 0.5 */
-  chance?: number
+  chance?: number | undefined
 }
 export type RollItemOptions<Item> = {
   /** how likely each item is compared with the others, by default all the same: a number per item in the order of the items, or a function that tells it; an item of weight 0 is never rolled */
-  weights?: ((item: Item, index: number) => number) | ReadonlyArray<number>
+  weights?: ((item: Item, index: number) => number) | ReadonlyArray<number> | undefined
 }
 export type RollOptions = {
   /** reshapes the uniform roll in [0, 1); for a radius, shapes the distance from zero. */
-  easing?: (t: number) => number
+  easing?: ((t: number) => number) | undefined
 }
 
 const toArray = <Value>(value: Arrayable<Value>) => (Array.isArray(value) ? [...value as ReadonlyArray<Value>] : [value as Value])
