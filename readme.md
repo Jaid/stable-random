@@ -1,4 +1,4 @@
-<center><a href="https://npmjs.com/package/stable-random"><img src="https://shieldcn.dev/npm/v/stable-random.svg?variant=secondary&logo=npm&label=latest+version" alt="Latest version on npm"/></a> <a href="https://github.com/Jaid/stable-random/raw/HEAD/license.txt"><img src="https://shieldcn.dev/github/license/Jaid/stable-random.svg?variant=secondary" alt="License"/></a></center>
+<center><a href="https://npmjs.com/package/stable-random"><img src="https://shieldcn.dev/npm/v/stable-random.svg?variant=secondary&amp;logo=npm&amp;label=latest+version" alt="Latest version on npm"/></a> <a href="https://github.com/Jaid/stable-random/raw/HEAD/license.txt"><img src="https://shieldcn.dev/github/license/Jaid/stable-random.svg?variant=secondary" alt="License"/></a></center>
 
 # stable-random
 
@@ -6,16 +6,16 @@ Deterministic random rolls keyed by a seed, a chain of IDs and an index, indepen
 
 ## installation
 
-<a href="https://bun.sh"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Bun-fbf0df.svg?variant=outline&logo=bun&logoColor=fbf0df&mode=dark"><img src="https://shieldcn.dev/badge/Bun-fbf0df.svg?variant=outline&logo=bun&logoColor=fbf0df&mode=light" alt="Bun"/></picture></a>
+<a href="https://bun.sh"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Bun-fbf0df.svg?variant=outline&amp;logo=bun&amp;logoColor=fbf0df&amp;mode=dark"><img src="https://shieldcn.dev/badge/Bun-fbf0df.svg?variant=outline&amp;logo=bun&amp;logoColor=fbf0df&amp;mode=light" alt="Bun"/></picture></a>
 
 ```sh
 bun add stable-random
 ```
 
-<a href="https://npmjs.com/package/stable-random"><img src="https://shieldcn.dev/badge/npm-stable--random-C23039.svg?variant=secondary&logo=npm" alt="stable-random on npm"/></a>
+<a href="https://npmjs.com/package/stable-random"><img src="https://shieldcn.dev/badge/npm-stable--random-C23039.svg?variant=secondary&amp;logo=npm" alt="stable-random on npm"/></a>
 
 ```sh
-npm install --save stable-random
+npm install stable-random
 ```
 
 ## usage
@@ -127,6 +127,6 @@ The ingredients are hashed to 128 bits with [cyrb128](https://github.com/bryc/co
 Copyright © 2026, Jaid \<jaid.jsx@gmail.com> (https://github.com/jaid)
 
 <!--
-readme generated with tldw v9.9.0 from ./docs/tldw
+readme generated with tldw v10.0.0 from ./docs/tldw
 github.com/Jaid/tldw
 -->

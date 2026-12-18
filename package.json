@@ -20,16 +20,18 @@
     "lint": "eslint . --max-warnings 0",
     "readme": "bun tldw",
     "test": "bun test --max-concurrency 1 ./test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun node_modules/typescript-native/bin/tsc --noEmit"
   },
   "devDependencies": {
     "bundil": "0.1.0",
-    "eslint": "10.15.0",
-    "eslint-config-jaid": "37.1.0",
-    "tldw": "9.9.0",
+    "eslint": "10.17.0",
+    "eslint-config-jaid": "39.0.1",
+    "tldw": "10.0.0",
     "tsconfig-jaid-bun": "16.0.0",
     "typescript": "npm:typescript-classic@6.0.4",
+    "typescript-native": "npm:typescript@7.1.2",
     "@types/bun": "1.4.5"
   },
+  "packageManager": "bun@1.4.5",
   "sideEffects": false
 }
