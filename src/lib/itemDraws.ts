@@ -1,7 +1,11 @@
 import type {RollItemOptions} from '../StableRandom.ts'
+import type {Easing} from './easings.ts'
 import type RollStream from './RollStream.ts'
 
 type Weights<Item> = RollItemOptions<Item>['weights']
+
+/** the weights of an eased draw without weights of its own, as every item counts the same */
+const evenWeights = (length: number) => Array.from({length}, () => 1)
 
 export function checkAmount(size: number, amount: number) {
   if (!Number.isInteger(amount) || amount < 0 || amount > 2 ** 32 - 1) {
@@ -13,25 +17,26 @@ export function checkAmount(size: number, amount: number) {
 }
 
 /** a draw of a single item with replacement */
-export function makeItemDraw<Item>(items: ReadonlyArray<Item>, weights: Weights<Item>, needed: number) {
-  const resolved = resolveWeights(items, weights, needed)
+export function makeItemDraw<Item>(items: ReadonlyArray<Item>, weights: Weights<Item>, needed: number, easing?: Easing) {
+  const resolved = resolveWeights(items, weights, needed) ?? (easing && evenWeights(items.length))
   if (!resolved) {
     return (stream: RollStream) => items[stream.below(items.length)]
   }
-  const draw = makeWeightedDraw(resolved)
+  const draw = makeWeightedDraw(resolved, easing)
   return (stream: RollStream) => items[draw(stream)]
 }
 
 /** a fresh draw without replacement on each call; returns indexes so a pick can restore the input order */
-export function makeIndexDraw<Item>(items: ReadonlyArray<Item>, weights: Weights<Item>, amount: number) {
-  const resolved = resolveWeights(items, weights, Math.min(amount, items.length))
+export function makeIndexDraw<Item>(items: ReadonlyArray<Item>, weights: Weights<Item>, amount: number, easing?: Easing) {
+  // Eased draws keep the remaining items in input order, which a weighted draw does.
+  const resolved = resolveWeights(items, weights, Math.min(amount, items.length)) ?? (easing && evenWeights(items.length))
   return (stream: RollStream, take: number) => {
     const picked: Array<number> = []
     if (resolved) {
       const left = [...resolved]
       for (let i = 0; i < take; i++) {
         // The total is summed up again instead of subtracted, so rounding errors cannot accumulate.
-        const index = makeWeightedDraw(left)(stream)
+        const index = makeWeightedDraw(left, easing)(stream)
         picked.push(index)
         left[index] = 0
       }
@@ -87,18 +92,21 @@ function resolveWeights<Item>(items: ReadonlyArray<Item>, weights: Weights<Item>
 }
 const sumWeights = (weights: ReadonlyArray<number>) => weights.reduce((sum, weight) => sum + weight, 0)
 /** Keeps the weights as they are unless their sum overflows or is too small for a full-precision draw, in which case they are divided by the largest one. */
-function makeWeightedDraw(weights: ReadonlyArray<number>) {
+function makeWeightedDraw(weights: ReadonlyArray<number>, easing?: Easing) {
   let total = sumWeights(weights)
   if (total === Infinity || total > 0 && total < 2 ** -1022) {
     const largest = weights.reduce((max, weight) => Math.max(max, weight), 0)
     weights = weights.map(weight => weight / largest)
     total = sumWeights(weights)
   }
-  return (stream: RollStream) => drawWeighted(stream, weights, total)
+  return (stream: RollStream) => drawWeighted(stream, weights, total, easing)
 }
-/** the index of one of the weights, each as likely as its share of their `total` */
-function drawWeighted(stream: RollStream, weights: ReadonlyArray<number>, total: number) {
-  let remaining = stream.float() * total
+/**
+ * The index of one of the weights, each as likely as its share of their `total`: the roll lands somewhere along the weights laid out one after another.
+ * Easing reshapes where it lands, as `rollInteger` does with its bins, so `cubicIn` favors the first items; outputs at or below 0 land on the first item of positive weight and outputs at or above 1 on the last one.
+ */
+function drawWeighted(stream: RollStream, weights: ReadonlyArray<number>, total: number, easing?: Easing) {
+  let remaining = (easing ? stream.boundedFloat(easing) : stream.float()) * total
   for (const [index, weight] of weights.entries()) {
     remaining -= weight
     if (remaining < 0) {

@@ -2,7 +2,7 @@ import type {RollOptions} from '../src/main.ts'
 
 import {expect, test} from 'bun:test'
 
-import StableRandom from '../src/main.ts'
+import StableRandom, {easingNames, easings} from '../src/main.ts'
 
 const cubicIn = (t: number) => t ** 3
 const make = (seed: Uint8Array | number | string = 123) => new StableRandom({
@@ -275,6 +275,29 @@ test('integer easing keeps endpoints and overshoots in range', () => {
     expect(() => random.rollInteger(3, {easing: () => value})).toThrow(RangeError)
   }
 })
+test('easings can be named after the built-in curves, which run from 0 to 1 and never turn back', () => {
+  expect(Object.keys(easings)).toEqual([...easingNames])
+  expect(Object.isFrozen(easings)).toBe(true)
+  expect(easings.cubicIn(0.5)).toBe(0.125)
+  for (const name of easingNames) {
+    const curve = easings[name]
+    expect(curve(0)).toBeCloseTo(0, 15)
+    expect(curve(1)).toBeCloseTo(1, 15)
+    for (let i = 1; i <= 100; i++) {
+      expect(curve(i / 100)).toBeGreaterThanOrEqual(curve((i - 1) / 100))
+    }
+  }
+  const random = make()
+  for (const name of ['sineOut', 'expoInOut'] as const) {
+    expect(random.roll({easing: name})).toBe(random.roll({easing: easings[name]}))
+    expect(random.rollInteger(1, 8, {easing: name})).toBe(random.rollInteger(1, 8, {easing: easings[name]}))
+    expect(random.rollRadius(4, {easing: name})).toBe(random.rollRadius(4, {easing: easings[name]}))
+    expect(random.varyInteger(10, 3, {easing: name})).toBe(random.varyInteger(10, 3, {easing: easings[name]}))
+  }
+  expect(() => random.roll({easing: 'bounce' as 'cubicIn'})).toThrow(RangeError)
+  expect(() => random.roll({easing: 'toString' as 'cubicIn'})).toThrow(RangeError)
+  expect(() => random.rollItem(['a'], {easing: 1 as unknown as 'cubicIn'})).toThrow(TypeError)
+})
 test('radiuses reach as far below zero as above it', () => {
   const random = make()
   const floats = acrossIndexes(10_000, rng => rng.rollRadius(2))
@@ -503,6 +526,76 @@ test('several weighted items favor the heavy ones and leave out the weightless',
   expect(() => make().shuffle(items, 4, {weights})).toThrow(RangeError)
   expect(() => make().pick(items, 5, {weights})).toThrow(RangeError)
 })
+test('easing shapes where along the items a draw lands, like the bins of an eased integer', () => {
+  const items = ['a', 'b', 'c', 'd', 'e'] as const
+  const random = make()
+  for (let i = 0; i < 64; i++) {
+    const item = random.rollItem(items, {easing: 'cubicIn'})
+    expect(item).toBe(items[random.rollInteger(4, {easing: 'cubicIn'})])
+    expect(random.shuffle(items, 1, {easing: 'cubicIn'})).toEqual([item])
+    expect(random.sample(items, 1, {easing: 'cubicIn'})).toEqual([item])
+    expect(random.pick(items, 1, {easing: 'cubicIn'})).toEqual([item])
+    random.next()
+  }
+  // Cubing the roll gives the first of three items the cube root of a third.
+  const rolls = acrossIndexes(9000, rng => rng.rollItem(['first', 'second', 'third'], {easing: 'cubicIn'}))
+  expect(shareOf(rolls, 'first')).toBeCloseTo(Math.cbrt(1 / 3), 1)
+  expect(shareOf(rolls, 'third')).toBeCloseTo(1 - Math.cbrt(2 / 3), 1)
+  // With weights, the roll lands along the weights laid out one after another: 'a' takes the first two fifths and 'c' the last fifth.
+  const weighted = acrossIndexes(8000, rng => rng.rollItem(['a', 'never', 'b', 'c'], {
+    weights: [2, 0, 2, 1],
+    easing: 'cubicOut',
+  }))
+  expect(shareOf(weighted, 'never')).toBe(0)
+  expect(shareOf(weighted, 'a')).toBeCloseTo(1 - Math.cbrt(0.6), 1)
+  expect(shareOf(weighted, 'c')).toBeCloseTo(Math.cbrt(0.2), 1)
+  expect(random.rollItem(items, {easing: () => -1})).toBe('a')
+  expect(random.rollItem(items, {
+    easing: () => 2,
+    weights: [1, 1, 1, 1, 0],
+  })).toBe('d')
+  expect(() => random.rollItem(items, {easing: () => Number.NaN})).toThrow(RangeError)
+})
+test('eased draws without replacement favor the first of the remaining items and grow with the amount', () => {
+  const items = ['a', 'b', 'c', 'd', 'e', 'f']
+  const seconds = new Map<string, number>
+  for (let seed = 0; seed < 4000; seed++) {
+    const random = make(seed)
+    const options = {
+      easing: 'quartIn',
+      weights: [1, 2, 1, 2, 1, 0],
+    } as const
+    const all = random.shuffle(items, 5, options)
+    expect(all).not.toContain('f')
+    expect(all.toSorted(alphabetical)).toEqual(['a', 'b', 'c', 'd', 'e'])
+    for (const amount of [1, 2, 4]) {
+      expect(random.shuffle(items, amount, options)).toEqual(all.slice(0, amount))
+      expect(random.pick(items, amount, options)).toEqual(all.slice(0, amount).toSorted(alphabetical))
+    }
+    if (all[0] === 'a') {
+      seconds.set(all[1], (seconds.get(all[1]) ?? 0) + 1)
+    }
+  }
+  // Once 'a' is drawn, 'b' comes first among the remaining items.
+  expect(Math.max(...seconds.values())).toBe(seconds.get('b')!)
+  expect(() => make().shuffle(items, 6, {
+    easing: 'quartIn',
+    weights: [1, 2, 1, 2, 1, 0],
+  })).toThrow(RangeError)
+})
+test('an eased slice favors the starts that the curve favors', () => {
+  const items = ['a', 'b', 'c', 'd', 'e']
+  const random = make()
+  for (let i = 0; i < 64; i++) {
+    expect(random.slice(items, 2, {easing: 'circIn'})).toEqual(items.slice(random.rollInteger(3, {easing: 'circIn'})).slice(0, 2))
+    expect(random.slice(items, 2, {})).toEqual(random.slice(items, 2))
+    random.next()
+  }
+  // expoOut puts the last of three starts beyond its first sixth of rolls.
+  const starts = acrossIndexes(6000, rng => rng.slice(items, 3, {easing: 'expoOut'})[0])
+  expect(shareOf(starts, 'c')).toBeCloseTo(1 - Math.log2(3) / 10, 1)
+  expect(random.slice(items, 5, {easing: 'expoOut'})).toEqual(items)
+})
 test('anything but numbers and strings as IDs and anything but numbers, strings and bytes as seed is refused', () => {
   expect(() => new StableRandom({id: [undefined as unknown as string]})).toThrow(TypeError)
   expect(() => new StableRandom({id: {} as unknown as string})).toThrow(TypeError)
@@ -545,6 +638,12 @@ test('rolls stay what they were, as worlds built from a seed rely on them', () =
     integerRadius: random.rollIntegerRadius(2),
     bytes: random.bytes({size: 6}),
     next: random.next().roll(),
+    easedItem: random.rollItem(['ghost', 'halloween', 'painting'], {easing: 'cubicIn'}),
+    easedShuffle: random.shuffle(['common', 'rare', 'epic', 'never'], 3, {
+      weights: [16, 4, 1, 0],
+      easing: 'sineInOut',
+    }),
+    easedSlice: random.slice(['a', 'b', 'c', 'd', 'e'], 2, {easing: 'quintOut'}),
     byteSeed: rollOf({seed: new Uint8Array([1, 2, 3])}),
     // A surrogate pair counts as one code point, and so does a lone surrogate.
     unicode: rollOf({
@@ -565,6 +664,9 @@ test('rolls stay what they were, as worlds built from a seed rely on them', () =
     integerRadius: 1,
     bytes: new Uint8Array([33, 29, 182, 220, 180, 217]),
     next: 0.389427379867616,
+    easedItem: 'ghost',
+    easedShuffle: ['common', 'epic', 'rare'],
+    easedSlice: ['d', 'e'],
     byteSeed: 0.2731447303891005,
     unicode: 0.947973667811487,
     bare: 0.7878380431259568,

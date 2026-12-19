@@ -9,6 +9,7 @@
         "bundil": "0.1.0",
         "eslint": "10.17.0",
         "eslint-config-jaid": "39.0.1",
+        "math": "0.1.0",
         "tldw": "10.0.0",
         "tsconfig-jaid-bun": "16.0.0",
         "typescript": "npm:typescript-classic@6.0.4",
@@ -592,6 +593,8 @@
     "markdown-map": ["markdown-map@0.3.0", "", { "dependencies": { "flatten-string": "^0.2.0" } }, "sha512-xaD95xOxmTR/GkEqWT/y/zJ7lZ6NtpmTForpZejZsGOJTJyvv4u2Tj4i6PBifFWLpgjlK7gFkbm4RXjKnB9wHQ=="],
 
     "markdown-table": ["markdown-table@3.1.0", "", {}, "sha512-xpeSCdM+B+6P3ncfgaB7FoDbtJ30xAe6Z18TGT7AgXJsHqCElCICZovQqdRMm7kHgpTyYv36EupqewoFFSB8vw=="],
+
+    "math": ["math@0.1.0", "", {}, "sha512-hq5KkLblFiR8OO8ZYqPK02mBqrXuxJ6hwvhL3ZM9OFkAR82/20n4H768SWl4yVVrufh8VijEm42D4V9N8hDa2g=="],
 
     "mdast-util-find-and-replace": ["mdast-util-find-and-replace@3.0.5", "", { "dependencies": { "@types/mdast": "^4.0.0", "escape-string-regexp": "^5.0.0", "unist-util-is": "^6.0.0", "unist-util-visit-parents": "^6.1.0" } }, "sha512-of3wZLEBWpK8mSYy8wmKnwyxfUKjhCkXxGLz45DVBqfcahTP37LscCK+0oAZh+ReZ5OunPDkB2zdGMIxrojLhw=="],
 

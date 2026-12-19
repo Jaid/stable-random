@@ -1,3 +1,6 @@
+import type {Easing, EasingName} from './lib/easings.ts'
+
+import {resolveEasing} from './lib/easings.ts'
 import IngredientHash from './lib/IngredientHash.ts'
 import {checkAmount, makeIndexDraw, makeItemDraw, withFullCopies} from './lib/itemDraws.ts'
 import RollStream from './lib/RollStream.ts'
@@ -22,13 +25,13 @@ export type RollBooleanOptions = {
   /** how likely `true` is, from 0 for never to 1 for always, by default 0.5 */
   chance?: number | undefined
 }
-export type RollItemOptions<Item> = {
+export type RollOptions = {
+  /** reshapes the uniform roll in [0, 1), as a function or the name of one of the built-in curves; for radiuses and variations, it shapes the distance from the center instead, and for items, where along them a draw lands */
+  easing?: Easing | EasingName | undefined
+}
+export type RollItemOptions<Item> = RollOptions & {
   /** how likely each item is compared with the others, by default all the same: a number per item in the order of the items, or a function that tells it; an item of weight 0 is never rolled */
   weights?: ((item: Item, index: number) => number) | ReadonlyArray<number> | undefined
-}
-export type RollOptions = {
-  /** reshapes the uniform roll in [0, 1); for radiuses and variations, it shapes the distance from the center instead */
-  easing?: ((t: number) => number) | undefined
 }
 
 const defaultWarmup = 10
@@ -131,14 +134,14 @@ export default class StableRandom {
   /** a random subset in input order; whole copies of the input precede any remaining picks */
   pick<const Item>(items: ReadonlyArray<Item>, amount = 1, options?: RollItemOptions<Item>) {
     checkAmount(items.length, amount)
-    const draw = makeIndexDraw(items, options?.weights, amount)
+    const draw = makeIndexDraw(items, options?.weights, amount, resolveEasing(options?.easing))
     return withFullCopies(items, amount, take => draw(this.makeStream(), take).toSorted((a, b) => a - b).map(index => items[index]))
   }
 
   /** a uniform float from 0 up to, but not including, 1, or the result of applying `easing` to that float */
   roll(options?: RollOptions) {
     const value = this.makeStream().float()
-    const easing = options?.easing
+    const easing = resolveEasing(options?.easing)
     return easing ? easing(value) : value
   }
 
@@ -163,7 +166,7 @@ export default class StableRandom {
     const lowest = Math.min(from, to)
     const span = integerSpan(from, to)
     const size = span + 1
-    const easing = options?.easing
+    const easing = resolveEasing(options?.easing)
     if (!easing) {
       return lowest + this.makeStream().below(size)
     }
@@ -179,7 +182,7 @@ export default class StableRandom {
   /** one of the items, each as likely as the others unless `weights` say otherwise */
   rollItem<const Item>(items: ReadonlyArray<Item>, options?: RollItemOptions<Item>) {
     checkAmount(items.length, 1)
-    const draw = makeItemDraw(items, options?.weights, 1)
+    const draw = makeItemDraw(items, options?.weights, 1, resolveEasing(options?.easing))
     return draw(this.makeStream())
   }
 
@@ -189,7 +192,7 @@ export default class StableRandom {
       throw new RangeError(`A radius has to be finite, got ${radius}.`)
     }
     const reach = Math.abs(radius)
-    const easing = options?.easing
+    const easing = resolveEasing(options?.easing)
     if (easing) {
       const stream = this.makeStream()
       const distance = stream.boundedFloat(easing) * reach
@@ -202,7 +205,7 @@ export default class StableRandom {
   /** independent draws with replacement, in draw order */
   sample<const Item>(items: ReadonlyArray<Item>, amount = items.length, options?: RollItemOptions<Item>) {
     checkAmount(items.length, amount)
-    const draw = makeItemDraw(items, options?.weights, Math.min(amount, 1))
+    const draw = makeItemDraw(items, options?.weights, Math.min(amount, 1), resolveEasing(options?.easing))
     const stream = this.makeStream()
     return Array.from({length: amount}, () => draw(stream))
   }
@@ -210,7 +213,7 @@ export default class StableRandom {
   /** draws without replacement in random order, starting a fresh shuffle whenever the input runs out */
   shuffle<const Item>(items: ReadonlyArray<Item>, amount = items.length, options?: RollItemOptions<Item>) {
     checkAmount(items.length, amount)
-    const draw = makeIndexDraw(items, options?.weights, amount)
+    const draw = makeIndexDraw(items, options?.weights, amount, resolveEasing(options?.easing))
     const stream = this.makeStream()
     const result: Array<Item> = []
     while (result.length < amount) {
@@ -221,11 +224,11 @@ export default class StableRandom {
     return result
   }
 
-  /** a contiguous slice from a uniformly drawn start; whole copies of the input precede any remaining slice */
-  slice<const Item>(items: ReadonlyArray<Item>, amount = 1) {
+  /** a contiguous slice from a uniformly drawn start, or one that `easing` shapes from the first to the last possible start; whole copies of the input precede any remaining slice */
+  slice<const Item>(items: ReadonlyArray<Item>, amount = 1, options?: RollOptions) {
     checkAmount(items.length, amount)
     return withFullCopies(items, amount, take => {
-      const start = this.rollInteger(items.length - take)
+      const start = this.rollInteger(items.length - take, options)
       return items.slice(start, start + take)
     })
   }

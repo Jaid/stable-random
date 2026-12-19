@@ -24,6 +24,7 @@
     "bundil": "0.1.0",
     "eslint": "10.17.0",
     "eslint-config-jaid": "39.0.1",
+    "math": "0.1.0",
     "tldw": "10.0.0",
     "tsconfig-jaid-bun": "16.0.0",
     "typescript": "npm:typescript-classic@6.0.4",

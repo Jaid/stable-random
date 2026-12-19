@@ -77,19 +77,19 @@ Without `next()`, a roll returns the same result forever. The methods share thei
 | `sample(items, amount = items.length, options?)` | independent draws with replacement; even a single entry can fill the whole result |
 | `shuffle(items, amount = items.length, options?)` | entries in random order without replacement; starts a fresh shuffle each time it exhausts the input |
 | `pick(items, amount = 1, options?)` | a random subset in input order; prepends whole copies of the input when `amount` exceeds its length |
-| `slice(items, amount = 1)` | neighboring entries from a uniformly chosen start, without wrapping; prepends whole copies just like `pick` |
+| `slice(items, amount = 1, options?)` | neighboring entries from a uniformly chosen start, or one that `easing` shapes, without wrapping; prepends whole copies just like `pick` |
 
-`easing` takes a function `(t: number) => number`. For example, `cubicIn` favors smaller values: half its results fall below 0.125 because it cubes the uniform roll. `roll` returns the curve’s output directly. `rollInteger` divides the unit interval into equal bins, one per integer in ascending order. Finite outputs at or below 0 select the lowest integer; outputs at or above 1 select the highest. Nonfinite outputs throw a `RangeError`.
+`easing` takes a function `(t: number) => number` or the name of a built-in curve. For example, `cubicIn` favors smaller values: half its results fall below 0.125 because it cubes the uniform roll. `roll` returns the curve’s output directly. `rollInteger` divides the unit interval into equal bins, one per integer in ascending order. Finite outputs at or below 0 select the lowest integer; outputs at or above 1 select the highest. Nonfinite outputs throw a `RangeError`.
 
 ```typescript
-const cubicIn = (t: number) => t ** 3
-
-random.roll({easing: cubicIn}) // favors smaller values
+random.roll({easing: 'cubicIn'}) // favors smaller values
 random.roll({easing: t => 1 - (1 - t) ** 2}) // favors larger values
-random.rollInteger(1, 8, {easing: cubicIn}) // rolls 1 half the time
-random.rollRadius(8, {easing: cubicIn}) // half the offsets are within 1 of zero
-random.varyInteger(10, 2, {easing: cubicIn}) // rolls 8–12, favoring 10
+random.rollInteger(1, 8, {easing: 'cubicIn'}) // rolls 1 half the time
+random.rollRadius(8, {easing: 'cubicIn'}) // half the offsets are within 1 of zero
+random.varyInteger(10, 2, {easing: 'cubicIn'}) // rolls 8–12, favoring 10
 ```
+
+The 18 named curves come from [pmndrs’ math](https://github.com/pmndrs/math): `sine`, `cubic`, `quart`, `quint`, `expo` and `circ`, from gentle to steep, and `circ` in a shape of its own, each as `In`, which favors small results, `Out`, which favors large ones, and `InOut`, which favors both ends, like `quintOut` or `sineInOut`. `easingNames` lists them and `easings` maps them to their functions. They are built into the package, so it has no dependencies, and an update of math can’t change them unnoticed. Unknown names throw a `RangeError`.
 
 For `rollRadius`, the curve shapes only the distance from zero: 0 means the center and 1 means the full radius. Finite overshoots are clamped to that range; nonfinite outputs throw a `RangeError`. A second draw at the same index chooses the sign with equal odds, so `cubicOut` favors both outer edges equally.
 
@@ -97,9 +97,12 @@ The four collection methods return a new array even when `amount` is 1. An amoun
 
 Without easing, integers are rolled without modulo bias. `rollItem`, `sample`, `shuffle` and `pick` take `weights`, either a number per item or a function `(item, index) => number`. Each draw favors an entry in proportion to its weight among the entries still available. A weight of 0 excludes the entry; `shuffle` and `pick` require enough positive weights to complete a pass or the requested part of one.
 
+They take `easing` too, which favors entries by their position. A draw lands somewhere along the entries still available, laid out in input order, each as wide as its weight or all equally wide without weights, and the curve reshapes where it lands like the bins of `rollInteger`. So `cubicIn` favors the first entries and `cubicOut` the last ones, and every draw of `shuffle` and `pick` favors the first or last of the entries left. With easing alone, `rollItem(items, {easing})` is the item at `rollInteger(items.length - 1, {easing})`. `slice` eases its start, from the first possible one to the last.
+
 ```typescript
 const rarity = random.makeChild('rarity').rollItem(['common', 'rare', 'epic'], {weights: [16, 4, 1]})
 const toppings = random.makeChild('toppings').pick(['basil', 'garlic', 'olives', 'onions'], 2)
+const steps = random.makeChild('steps').shuffle(['sketch', 'ink', 'color', 'frame'], 3, {easing: 'quartIn'}) // mostly starts with 'sketch'
 random.slice(['a', 'b', 'c'], 5) // ['a', 'b', 'c', 'a', 'b'] or ['a', 'b', 'c', 'b', 'c']
 ```
 
@@ -117,7 +120,7 @@ const waveRandom = random.makeChild(['wave', waveNumber])
 
 ### Stability
 
-The same ingredients and warm-up roll the same results on every machine and in every runtime. A test pins them, as saved seeds rely on them; an update that changes them is a breaking one.
+The same ingredients, warm-up and options roll the same results on every machine and in every runtime, named curves included. A test pins them, as saved seeds rely on them; an update that changes them is a breaking one.
 
 The ingredients are hashed to 128 bits with [cyrb128](https://github.com/bryc/code/blob/master/jshash/PRNGs.md), from which [sfc32](https://pracrand.sourceforge.net/RNG_engines.txt) draws the numbers of a roll after discarding its first outputs. The constructor’s `warmup` sets how many, 10 by default: the fewest after which a single changed bit of the hash affects every output bit. Fewer roll faster but leave the quality to the hash; with none, rolls of neighboring indexes are measurably related. A child inherits the warm-up of its parent.
 
