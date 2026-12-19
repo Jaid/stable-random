@@ -32,8 +32,14 @@ export default class IngredientHash {
     const text = String(ingredient)
     this.mix(textTag)
     this.mix(text.length)
-    for (const character of text) {
-      this.mix(character.codePointAt(0)!)
+    // Indexing is faster than iterating over the characters.
+    for (let index = 0; index < text.length; index++) {
+      const codePoint = text.codePointAt(index)!
+      this.mix(codePoint)
+      // The low half of a surrogate pair belongs to the code point.
+      if (codePoint > 0xFF_FF) {
+        index++
+      }
     }
     return this
   }

@@ -546,6 +546,11 @@ test('rolls stay what they were, as worlds built from a seed rely on them', () =
     bytes: random.bytes({size: 6}),
     next: random.next().roll(),
     byteSeed: rollOf({seed: new Uint8Array([1, 2, 3])}),
+    // A surrogate pair counts as one code point, and so does a lone surrogate.
+    unicode: rollOf({
+      id: ['🎨', 'e\u{301}'],
+      seed: '漢字\u{D800}x\u{DFFF}',
+    }),
     bare: rollOf(),
   }).toEqual({
     roll: 0.8621538389681802,
@@ -561,6 +566,7 @@ test('rolls stay what they were, as worlds built from a seed rely on them', () =
     bytes: new Uint8Array([33, 29, 182, 220, 180, 217]),
     next: 0.389427379867616,
     byteSeed: 0.2731447303891005,
+    unicode: 0.947973667811487,
     bare: 0.7878380431259568,
   })
 })

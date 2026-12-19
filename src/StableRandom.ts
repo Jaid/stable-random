@@ -48,6 +48,8 @@ const integerSpan = (from: number, to: number) => {
  */
 export default class StableRandom {
   private readonly chain: ReadonlyArray<StableId>
+  /** a frozen copy of the chain, made when `ids` is first read, as freezing an array is slow */
+  private frozenChain: ReadonlyArray<StableId> | undefined
   private readonly hash: IngredientHash
   private position = 0
   private readonly seedValue: StableSeed | undefined
@@ -65,7 +67,7 @@ export default class StableRandom {
       throw new RangeError(`A warm-up has to be a nonnegative safe integer, got ${warmup}.`)
     }
     this.warmupRounds = warmup
-    this.chain = Object.freeze(ids)
+    this.chain = ids
     this.seedValue = seed instanceof Uint8Array ? new Uint8Array(seed) : seed
     this.hash = new IngredientHash
     this.hash.absorb(this.seedValue)
@@ -76,7 +78,8 @@ export default class StableRandom {
 
   /** the frozen chain of IDs, including those of every parent */
   get ids() {
-    return this.chain
+    this.frozenChain ??= Object.freeze([...this.chain])
+    return this.frozenChain
   }
 
   /** how often {@link next} moved on, 0 at first */
@@ -113,7 +116,7 @@ export default class StableRandom {
    */
   makeChild(id: Arrayable<StableId>) {
     return new StableRandom({
-      id: [...this.ids, ...toArray(id)],
+      id: [...this.chain, ...toArray(id)],
       seed: this.seedValue,
       warmup: this.warmupRounds,
     })
