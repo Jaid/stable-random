@@ -76,7 +76,6 @@ export function withFullCopies<Item>(items: ReadonlyArray<Item>, amount: number,
   return result
 }
 
-/** Resolves weights once, before drawing any items. */
 function resolveWeights<Item>(items: ReadonlyArray<Item>, weights: Weights<Item>, needed: number) {
   if (weights === undefined) {
     return

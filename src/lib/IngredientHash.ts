@@ -5,9 +5,8 @@ const textTag = 1
 const bytesTag = 2
 
 /**
- * A 128-bit hash of a list of ingredients, in which every bit of every ingredient decides about half of the result’s bits.
- * Every ingredient is framed by its kind and its length, so `['ab', 'c']` and `['a', 'bc']` never meet, and a number counts as its decimal text, so `7` and `'7'` do.
- * The mixing is bryc’s cyrb128, fed 32-bit units instead of UTF-16 code units.
+ * This variant of bryc’s cyrb128 mixes 32-bit units instead of UTF-16 code units.
+ * Kind and length delimit each ingredient so `['ab', 'c']` and `['a', 'bc']` feed different inputs.
  */
 export default class IngredientHash {
   private h1 = 1_779_033_703
@@ -15,7 +14,6 @@ export default class IngredientHash {
   private h3 = 1_013_904_242
   private h4 = 2_773_480_762
 
-  /** Adds an ingredient after the ones before it. */
   absorb(ingredient: StableSeed | undefined) {
     if (ingredient === undefined) {
       this.mix(absentTag)
@@ -32,11 +30,10 @@ export default class IngredientHash {
     const text = String(ingredient)
     this.mix(textTag)
     this.mix(text.length)
-    // Indexing is faster than iterating over the characters.
+    // The length counts UTF-16 code units, but each code point mixes only once.
     for (let index = 0; index < text.length; index++) {
       const codePoint = text.codePointAt(index)!
       this.mix(codePoint)
-      // The low half of a surrogate pair belongs to the code point.
       if (codePoint > 0xFF_FF) {
         index++
       }
@@ -44,7 +41,6 @@ export default class IngredientHash {
     return this
   }
 
-  /** a copy to add other ingredients to, which leaves this one as it is */
   clone() {
     const copy = new IngredientHash
     copy.h1 = this.h1
@@ -54,7 +50,7 @@ export default class IngredientHash {
     return copy
   }
 
-  /** the hash of the ingredients so far as four unsigned 32-bit integers, which leaves this one as it is */
+  /** four unsigned 32-bit words without mutating the accumulated state */
   finish(): [number, number, number, number] {
     let {h1, h2, h3, h4} = this
     h1 = Math.imul(h3 ^ h1 >>> 18, 597_399_067)

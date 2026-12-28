@@ -2,9 +2,7 @@ import type {Easing} from './easings.ts'
 
 const mantissa = 2 ** 53
 
-/**
- * the numbers one roll draws, as many as it needs: Chris Doty-Humphrey’s sfc32, which passes PractRand, started from 128 bits of state and warmed up by discarding its first `warmup` outputs
- */
+/** Each roll starts Chris Doty-Humphrey’s sfc32 with a fresh 128-bit state. */
 export default class RollStream {
   private a: number
   private b: number
@@ -35,12 +33,10 @@ export default class RollStream {
     return drawn % size
   }
 
-  /** a draw that is `true` with the given probability */
   boolean(chance = 0.5) {
     return this.float() < chance
   }
 
-  /** an eased draw clamped to [0, 1] for mapping to a bounded range */
   boundedFloat(easing: Easing) {
     const eased = easing(this.float())
     if (!Number.isFinite(eased)) {
@@ -63,19 +59,18 @@ export default class RollStream {
     return bytes
   }
 
-  /** a float from 0 up to, but not including, 1, with all 53 bits a float holds between them */
+  /** a 53-bit draw in [0, 1) */
   float() {
     return this.integer() / mantissa
   }
 
-  /** an integer from 0 up to, but not including, 2 ** 53 */
+  // Use 27 and 26 high bits to fill the significand without rounding.
   private integer() {
     const high = this.word() >>> 5
     const low = this.word() >>> 6
     return high * 2 ** 26 + low
   }
 
-  /** the next unsigned 32-bit integer */
   private word() {
     const sum = this.a + this.b + this.d >>> 0
     this.d = this.d + 1 >>> 0

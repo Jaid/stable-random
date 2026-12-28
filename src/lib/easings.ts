@@ -1,19 +1,13 @@
 import {easing} from 'math/time'
 
-/**
- * a curve that reshapes a uniform roll from [0, 1), usually onto [0, 1]
- */
+/** a curve that reshapes a uniform roll from [0, 1), usually onto [0, 1] */
 export type Easing = (t: number) => number
 
-/**
- * The named curves from pmndrs’ math, built into the package: each family eases in, which favors small results, out, which favors large ones, or in and out, which favors both ends, from the gentle sine to the steep expo.
- */
-export const easingNames = ['sineIn', 'sineOut', 'sineInOut', 'cubicIn', 'cubicOut', 'cubicInOut', 'quartIn', 'quartOut', 'quartInOut', 'quintIn', 'quintOut', 'quintInOut', 'expoIn', 'expoOut', 'expoInOut', 'circIn', 'circOut', 'circInOut'] as const
+/** built-in curves grouped by family; In favors small results, Out favors large ones and InOut favors both ends */
+export const easingNames = Object.freeze(['sineIn', 'sineOut', 'sineInOut', 'cubicIn', 'cubicOut', 'cubicInOut', 'quartIn', 'quartOut', 'quartInOut', 'quintIn', 'quintOut', 'quintInOut', 'expoIn', 'expoOut', 'expoInOut', 'circIn', 'circOut', 'circInOut'] as const)
 export type EasingName = typeof easingNames[number]
 
-/**
- * the curve of every easing name
- */
+// Static references let the bundler drop unrelated helpers from math/time.
 export const easings: Readonly<Record<EasingName, Easing>> = Object.freeze({
   sineIn: easing.sineIn,
   sineOut: easing.sineOut,
@@ -35,9 +29,6 @@ export const easings: Readonly<Record<EasingName, Easing>> = Object.freeze({
   circInOut: easing.circInOut,
 })
 
-/**
- * The curve of an easing option, which is a function or the name of one of {@link easings}.
- */
 export function resolveEasing(value: Easing | EasingName | undefined): Easing | undefined {
   if (value === undefined || typeof value === 'function') {
     return value

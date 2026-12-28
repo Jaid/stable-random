@@ -7,18 +7,18 @@ import RollStream from './lib/RollStream.ts'
 
 export type Arrayable<Value> = ReadonlyArray<Value> | Value
 export type BytesOptions = {
-  /** the number of bytes to draw */
+  /** a nonnegative safe integer; 0 gives an empty array */
   size: number
 }
-/** names what is rolled for; a number counts as its decimal text, so `7` and `'7'` name the same */
+/** an ID in the chain; `7` and `'7'` name the same thing */
 export type StableId = number | string
-/** what all rolls of a game, a world or a session share; a number counts as its decimal text, bytes never equal any text */
+/** shared by every child; numbers count as decimal text and bytes are distinct from text */
 export type StableSeed = Uint8Array | number | string
 export type StableRandomOptions = {
   /** the first IDs of the chain, one or several */
   id?: Arrayable<StableId> | undefined
   seed?: StableSeed | undefined
-  /** how many outputs every roll discards before its first draw, by default 10, the fewest after which a single changed bit of the hashed ingredients affects every output bit; children inherit it */
+  /** how many outputs to discard at the start of each roll, 10 by default; children inherit this setting */
   warmup?: number | undefined
 }
 export type RollBooleanOptions = {
@@ -26,17 +26,17 @@ export type RollBooleanOptions = {
   chance?: number | undefined
 }
 export type RollOptions = {
-  /** reshapes the uniform roll in [0, 1), as a function or the name of one of the built-in curves; for radiuses and variations, it shapes the distance from the center instead, and for items, where along them a draw lands */
+  /** a function or built-in curve name that reshapes a uniform roll in [0, 1); for radii and variations it shapes the distance from the center */
   easing?: Easing | EasingName | undefined
 }
 export type RollItemOptions<Item> = RollOptions & {
-  /** how likely each item is compared with the others, by default all the same: a number per item in the order of the items, or a function that tells it; an item of weight 0 is never rolled */
+  /** relative weight per entry, in input order or computed once per entry; 0 excludes an entry */
   weights?: ((item: Item, index: number) => number) | ReadonlyArray<number> | undefined
 }
 
 const defaultWarmup = 10
-const toArray = <Value>(value: Arrayable<Value>) => (Array.isArray(value) ? [...value as ReadonlyArray<Value>] : [value as Value])
 const isId = (value: unknown): value is StableId => typeof value === 'number' || typeof value === 'string'
+const isIdList = (id: Arrayable<StableId>): id is ReadonlyArray<StableId> => Array.isArray(id)
 const integerSpan = (from: number, to: number) => {
   const span = Math.abs(to - from)
   if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || !Number.isSafeInteger(span)) {
@@ -46,12 +46,12 @@ const integerSpan = (from: number, to: number) => {
 }
 
 /**
- * Random rolls that are decided in advance: every roll only depends on the seed, the chain of IDs and the index, never on when, how often or in which order something rolls.
- * The same roll returns the same result forever, until {@link next} moves on. What belongs to one thing gets a child of its own through {@link makeChild}, which rolls independently of every other chain.
+ * Rolls depend on the seed, ID chain and index, not on call order.
+ * Use {@link next} to advance the index or {@link makeChild} for an independent chain.
  */
 export default class StableRandom {
   private readonly chain: ReadonlyArray<StableId>
-  /** a frozen copy of the chain, made when `ids` is first read, as freezing an array is slow */
+  // Defer freezing until the first read so instances that only roll never pay for it.
   private frozenChain: ReadonlyArray<StableId> | undefined
   private readonly hash: IngredientHash
   private position = 0
@@ -59,7 +59,7 @@ export default class StableRandom {
   private readonly warmupRounds: number
 
   constructor({id = [], seed, warmup = defaultWarmup}: StableRandomOptions = {}) {
-    const ids = toArray(id)
+    const ids = isIdList(id) ? [...id] : [id]
     if (!ids.every(isId)) {
       throw new TypeError('An ID has to be a number or a string.')
     }
@@ -72,8 +72,7 @@ export default class StableRandom {
     this.warmupRounds = warmup
     this.chain = ids
     this.seedValue = seed instanceof Uint8Array ? new Uint8Array(seed) : seed
-    this.hash = new IngredientHash
-    this.hash.absorb(this.seedValue)
+    this.hash = (new IngredientHash).absorb(this.seedValue)
     for (const part of ids) {
       this.hash.absorb(part)
     }
@@ -81,11 +80,11 @@ export default class StableRandom {
 
   /** the frozen chain of IDs, including those of every parent */
   get ids() {
-    this.frozenChain ??= Object.freeze([...this.chain])
+    this.frozenChain ??= Object.freeze(this.chain)
     return this.frozenChain
   }
 
-  /** how often {@link next} moved on, 0 at first */
+  /** the current index, starting at 0 */
   get index() {
     return this.position
   }
@@ -114,18 +113,18 @@ export default class StableRandom {
   }
 
   /**
-   * Another chain of the same seed and warm-up with `id` after the IDs of this one, which rolls independently of this one and of every other chain. Several IDs at once make the same child as one child after the other.
-   * It starts at index 0, whatever the index of this one, so a child only depends on its IDs, never on when it was made.
+   * Appends one or more IDs and inherits the seed and warm-up, but always starts at index 0.
+   * Passing several IDs at once is equivalent to making one child after another.
    */
   makeChild(id: Arrayable<StableId>) {
     return new StableRandom({
-      id: [...this.chain, ...toArray(id)],
+      id: isIdList(id) ? [...this.chain, ...id] : [...this.chain, id],
       seed: this.seedValue,
       warmup: this.warmupRounds,
     })
   }
 
-  /** Moves on to the next index, which rolls everything anew. Returns itself. */
+  /** Advances this instance without affecting its children. */
   next() {
     this.position++
     return this
@@ -173,7 +172,7 @@ export default class StableRandom {
     return this.rollInteger(-radius, radius)
   }
 
-  /** one of the items, each as likely as the others unless `weights` say otherwise */
+  /** one entry, uniform unless `weights` or `easing` changes its odds */
   rollItem<const Item>(items: ReadonlyArray<Item>, options?: RollItemOptions<Item>) {
     checkAmount(items.length, 1)
     const draw = makeItemDraw(items, options?.weights, 1, resolveEasing(options?.easing))
@@ -218,7 +217,7 @@ export default class StableRandom {
     return result
   }
 
-  /** a contiguous slice from a uniformly drawn start, or one that `easing` shapes from the first to the last possible start; whole copies of the input precede any remaining slice */
+  /** a contiguous slice without wrapping; `easing` shapes its start and whole copies precede any remainder */
   slice<const Item>(items: ReadonlyArray<Item>, amount = 1, options?: RollOptions) {
     checkAmount(items.length, amount)
     const easing = resolveEasing(options?.easing)
@@ -228,7 +227,7 @@ export default class StableRandom {
     })
   }
 
-  /** Adds a float rolled within `delta` of zero to `base`. */
+  /** a float within `delta` of `base`; easing shapes the distance from `base` */
   vary(base: number, delta: number, options?: RollOptions) {
     if (!Number.isFinite(base)) {
       throw new RangeError(`A base has to be finite, got ${base}.`)
@@ -253,7 +252,7 @@ export default class StableRandom {
     return base + Math.sign(offset) * distance
   }
 
-  /** Every roll starts its own stream at the current index. */
+  // Clone the seed and ID prefix so rolls at this index always start from the same state.
   private makeStream() {
     return new RollStream(this.hash.clone().absorb(this.position).finish(), this.warmupRounds)
   }

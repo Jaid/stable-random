@@ -89,7 +89,9 @@ random.rollRadius(8, {easing: 'cubicIn'}) // half the offsets are within 1 of ze
 random.varyInteger(10, 2, {easing: 'cubicIn'}) // rolls 8–12, favoring 10
 ```
 
-The 18 named curves come from [pmndrs’ math](https://github.com/pmndrs/math): `sine`, `cubic`, `quart`, `quint`, `expo` and `circ`, from gentle to steep, and `circ` in a shape of its own, each as `In`, which favors small results, `Out`, which favors large ones, and `InOut`, which favors both ends, like `quintOut` or `sineInOut`. `easingNames` lists them and `easings` maps them to their functions. They are built into the package, so it has no dependencies, and an update of math can’t change them unnoticed. Unknown names throw a `RangeError`.
+The 18 built-in curves come from [pmndrs’ math](https://github.com/pmndrs/math). Choose a family (`sine`, `cubic`, `quart`, `quint`, `expo` or `circ`) and a suffix: `In` favors small results, `Out` favors large ones and `InOut` favors both ends. For example, `quintOut` favors large results more strongly than `sineOut`.
+
+`easingNames` lists the names and `easings` maps them to their functions. Both are frozen. Unknown names throw a `RangeError`. The curves ship in the bundle, so you don’t need to install `math`.
 
 For `rollRadius`, the curve shapes only the distance from zero: 0 means the center and 1 means the full radius. Finite overshoots are clamped to that range; nonfinite outputs throw a `RangeError`. A second draw at the same index chooses the sign with equal odds, so `cubicOut` favors both outer edges equally.
 
@@ -97,7 +99,9 @@ The four collection methods return a new array even when `amount` is 1. An amoun
 
 Without easing, integers are rolled without modulo bias. `rollItem`, `sample`, `shuffle` and `pick` take `weights`, either a number per item or a function `(item, index) => number`. Each draw favors an entry in proportion to its weight among the entries still available. A weight of 0 excludes the entry; `shuffle` and `pick` require enough positive weights to complete a pass or the requested part of one.
 
-They take `easing` too, which favors entries by their position. A draw lands somewhere along the entries still available, laid out in input order, each as wide as its weight or all equally wide without weights, and the curve reshapes where it lands like the bins of `rollInteger`. So `cubicIn` favors the first entries and `cubicOut` the last ones, and every draw of `shuffle` and `pick` favors the first or last of the entries left. With easing alone, `rollItem(items, {easing})` is the item at `rollInteger(items.length - 1, {easing})`. `slice` eases its start, from the first possible one to the last.
+`easing` changes where a draw lands among the remaining entries in input order. Each entry occupies a range proportional to its weight, or an equal range without weights. An eased result of 0 selects the first entry with positive weight and 1 selects the last. For example, `cubicIn` favors the first entries on every draw of `shuffle` and `pick`, even after earlier entries have been removed.
+
+Without weights, `rollItem(items, {easing})` selects the item at `rollInteger(items.length - 1, {easing})`. For `slice`, the curve selects the start, from the first possible position to the last.
 
 ```typescript
 const rarity = random.makeChild('rarity').rollItem(['common', 'rare', 'epic'], {weights: [16, 4, 1]})
@@ -120,18 +124,9 @@ const waveRandom = random.makeChild(['wave', waveNumber])
 
 ### Stability
 
-The same ingredients, warm-up and options roll the same results on every machine and in every runtime, named curves included. A test pins them, as saved seeds rely on them; an update that changes them is a breaking one.
+The same ingredients, warm-up and options reproduce the same sequence. Tests pin representative results because changing them would break saved seeds. Custom easing and weight functions must be deterministic too. As with other JavaScript math, the last bits of transcendental functions such as `Math.sin` can vary between runtimes.
 
-The ingredients are hashed to 128 bits with [cyrb128](https://github.com/bryc/code/blob/master/jshash/PRNGs.md), from which [sfc32](https://pracrand.sourceforge.net/RNG_engines.txt) draws the numbers of a roll after discarding its first outputs. The constructor’s `warmup` sets how many, 10 by default: the fewest after which a single changed bit of the hash affects every output bit. Fewer roll faster but leave the quality to the hash; with none, rolls of neighboring indexes are measurably related. A child inherits the warm-up of its parent.
-
-Version 0.1.0 always discarded 15 outputs, so `warmup: 15` keeps its results:
-
-```typescript
-const random = new StableRandom({
-  seed: 123,
-  warmup: 15,
-})
-```
+The ingredients feed a 128-bit [cyrb128](https://github.com/bryc/code/blob/master/jshash/PRNGs.md) hash. Each roll starts [sfc32](https://pracrand.sourceforge.net/RNG_engines.txt) from that hash and discards the first `warmup` outputs (10 by default). Lower values trade mixing for speed. With `warmup: 0`, rolls at neighboring indexes are measurably correlated. Children inherit their parent’s warm-up.
 
 ## license
 

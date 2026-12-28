@@ -277,6 +277,7 @@ test('integer easing keeps endpoints and overshoots in range', () => {
 })
 test('easings can be named after the built-in curves, which run from 0 to 1 and never turn back', () => {
   expect(Object.keys(easings)).toEqual([...easingNames])
+  expect(Object.isFrozen(easingNames)).toBe(true)
   expect(Object.isFrozen(easings)).toBe(true)
   expect(easings.cubicIn(0.5)).toBe(0.125)
   for (const name of easingNames) {
