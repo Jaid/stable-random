@@ -294,8 +294,15 @@ test('easings can be named after the built-in curves, which run from 0 to 1 and 
     expect(random.rollRadius(4, {easing: name})).toBe(random.rollRadius(4, {easing: easings[name]}))
     expect(random.varyInteger(10, 3, {easing: name})).toBe(random.varyInteger(10, 3, {easing: easings[name]}))
   }
-  expect(() => random.roll({easing: 'bounce' as 'cubicIn'})).toThrow(RangeError)
-  expect(() => random.roll({easing: 'toString' as 'cubicIn'})).toThrow(RangeError)
+})
+test('unknown easing names are rejected even when a slice needs no randomness', () => {
+  const random = make()
+  for (const easing of ['', 'bounce', 'toString']) {
+    const options = {easing} as RollOptions
+    expect(() => random.roll(options)).toThrow(RangeError)
+    expect(() => random.varyInteger(1, 2, options)).toThrow(RangeError)
+    expect(() => random.slice(['a'], 1, options)).toThrow(RangeError)
+  }
   expect(() => random.rollItem(['a'], {easing: 1 as unknown as 'cubicIn'})).toThrow(TypeError)
 })
 test('radiuses reach as far below zero as above it', () => {
@@ -413,6 +420,23 @@ test('finite weights retain their proportions even when their sum overflows or i
   }
   const mixed = random.shuffle(items, 3, {weights: [Number.MAX_VALUE, Number.MIN_VALUE, Number.MAX_VALUE]})
   expect(mixed[2]).toBe('b')
+})
+test('easing endpoints select the first and last positive weights even when rescaling loses them', () => {
+  const random = make()
+  const items = ['skip', 'first', 'middle', 'middle', 'last', 'skip']
+  const weights = [0, Number.MIN_VALUE, Number.MAX_VALUE, Number.MAX_VALUE, Number.MIN_VALUE, 0]
+  expect(random.rollItem(items, {
+    weights,
+    easing: () => 0,
+  })).toBe('first')
+  expect(random.rollItem(items, {
+    weights,
+    easing: () => 1,
+  })).toBe('last')
+  expect(random.shuffle(items, 4, {
+    weights,
+    easing: () => 1,
+  })).toEqual(['last', 'middle', 'middle', 'first'])
 })
 test('a shuffle draws without replacement and a pick keeps the same entries in input order', () => {
   const items = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
@@ -555,6 +579,11 @@ test('easing shapes where along the items a draw lands, like the bins of an ease
     weights: [1, 1, 1, 1, 0],
   })).toBe('d')
   expect(() => random.rollItem(items, {easing: () => Number.NaN})).toThrow(RangeError)
+})
+test('an eased shuffle chooses among the remaining entries in input order', () => {
+  const items = ['a', 'b', 'c', 'd', 'e']
+  const random = make()
+  expect(random.shuffle(items, items.length, {easing: () => 0.5})).toEqual(['c', 'd', 'b', 'e', 'a'])
 })
 test('eased draws without replacement favor the first of the remaining items and grow with the amount', () => {
   const items = ['a', 'b', 'c', 'd', 'e', 'f']

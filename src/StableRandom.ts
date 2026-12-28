@@ -163,15 +163,9 @@ export default class StableRandom {
       options = to
       to = 0
     }
-    const lowest = Math.min(from, to)
-    const span = integerSpan(from, to)
-    const size = span + 1
+    const size = integerSpan(from, to) + 1
     const easing = resolveEasing(options?.easing)
-    if (!easing) {
-      return lowest + this.makeStream().below(size)
-    }
-    const eased = this.makeStream().boundedFloat(easing)
-    return lowest + Math.min(span, Math.floor(eased * size))
+    return Math.min(from, to) + this.makeStream().below(size, easing)
   }
 
   /** an integer from −`radius` to `radius`, both included */
@@ -205,7 +199,7 @@ export default class StableRandom {
   /** independent draws with replacement, in draw order */
   sample<const Item>(items: ReadonlyArray<Item>, amount = items.length, options?: RollItemOptions<Item>) {
     checkAmount(items.length, amount)
-    const draw = makeItemDraw(items, options?.weights, Math.min(amount, 1), resolveEasing(options?.easing))
+    const draw = makeItemDraw(items, options?.weights, amount, resolveEasing(options?.easing))
     const stream = this.makeStream()
     return Array.from({length: amount}, () => draw(stream))
   }
@@ -227,8 +221,9 @@ export default class StableRandom {
   /** a contiguous slice from a uniformly drawn start, or one that `easing` shapes from the first to the last possible start; whole copies of the input precede any remaining slice */
   slice<const Item>(items: ReadonlyArray<Item>, amount = 1, options?: RollOptions) {
     checkAmount(items.length, amount)
+    const easing = resolveEasing(options?.easing)
     return withFullCopies(items, amount, take => {
-      const start = this.rollInteger(items.length - take, options)
+      const start = this.makeStream().below(items.length - take + 1, easing)
       return items.slice(start, start + take)
     })
   }
@@ -248,7 +243,7 @@ export default class StableRandom {
     }
     const from = base - delta
     const to = base + delta
-    if (!options?.easing) {
+    if (options?.easing === undefined) {
       return this.rollInteger(from, to)
     }
     const radius = integerSpan(from, to) / 2

@@ -1,3 +1,5 @@
+import type {Easing} from './easings.ts'
+
 const mantissa = 2 ** 53
 
 /**
@@ -19,8 +21,11 @@ export default class RollStream {
     }
   }
 
-  /** an integer from 0 up to, but not including, `size`, every one as likely as the others; `size` may be anything from 1 to 2 ** 53 */
-  below(size: number) {
+  /** an index in [0, size), with up to 2 ** 53 equal-width bins */
+  below(size: number, easing?: Easing) {
+    if (easing) {
+      return Math.min(size - 1, Math.floor(this.boundedFloat(easing) * size))
+    }
     // Whatever lies past the last whole multiple of the size would favor the lowest results.
     const limit = mantissa - mantissa % size
     let drawn = this.integer()
@@ -36,7 +41,7 @@ export default class RollStream {
   }
 
   /** an eased draw clamped to [0, 1] for mapping to a bounded range */
-  boundedFloat(easing: (t: number) => number) {
+  boundedFloat(easing: Easing) {
     const eased = easing(this.float())
     if (!Number.isFinite(eased)) {
       throw new RangeError(`A bounded roll’s easing curve has to return a finite number, got ${eased}.`)
