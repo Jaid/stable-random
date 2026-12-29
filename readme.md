@@ -71,6 +71,7 @@ Without `next()`, a roll returns the same result forever. The methods share thei
 | `rollInteger(from, to, options?)` | an integer between `from` and `to`, both included, in either order |
 | `rollIntegerRadius(radius)` | an integer from −`radius` to `radius`, both included |
 | `rollRadius(radius, options?)` | a uniform float from −`abs(radius)` up to, but not including, `abs(radius)`; with easing, a signed distance shaped by the curve |
+| `rollTriangular(floor, center, ceiling, options?)` | a float rolled from `center` toward `floor` or `ceiling` with equal odds, favoring `center` by default |
 | `vary(base, delta, options?)` | `base + rollRadius(delta, options)`; easing shapes the distance from `base` in both directions |
 | `varyInteger(base, delta, options?)` | an integer within `delta` of `base`, both ends included; easing shapes the distance from `base`, with equal-width bins for the integers |
 | `rollItem(items, options?)` | one of the items, typed as the union of a literal array’s items |
@@ -94,6 +95,15 @@ The 18 built-in curves come from [pmndrs’ math](https://github.com/pmndrs/math
 `easingNames` lists the names and `easings` maps them to their functions. Both are frozen. Unknown names throw a `RangeError`. The curves ship in the bundle, so you don’t need to install `math`.
 
 For `rollRadius`, the curve shapes only the distance from zero: 0 means the center and 1 means the full radius. Finite overshoots are clamped to that range; nonfinite outputs throw a `RangeError`. A second draw at the same index chooses the sign with equal odds, so `cubicOut` favors both outer edges equally.
+
+`rollTriangular` takes three finite numbers with `floor ≤ center ≤ ceiling`. Each direction has a 50% chance, even if one side is longer. If a bound equals the center, choosing that side returns the center.
+
+By default, the distance curve is `t => 1 - Math.sqrt(1 - t)`, so the probability density falls linearly from the center to each bound. An explicit easing replaces this curve. As with `rollRadius`, 0 means the center and 1 means the chosen bound. The same fraction goes left toward the floor or right toward the ceiling:
+
+```typescript
+random.rollTriangular(2, 10, 34) // favors 10
+random.rollTriangular(2, 10, 34, {easing: () => 0.25}) // 8 or 16, a quarter of the way from 10 to either bound
+```
 
 The four collection methods return a new array even when `amount` is 1. An amount of 0 gives an empty array; a positive amount requires a nonempty input. Entries are selected by index: equal values at different positions are separate entries.
 

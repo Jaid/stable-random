@@ -26,7 +26,7 @@ export type RollBooleanOptions = {
   chance?: number | undefined
 }
 export type RollOptions = {
-  /** a function or built-in curve name that reshapes a uniform roll in [0, 1); for radii and variations it shapes the distance from the center */
+  /** a function or built-in curve name that reshapes a uniform roll in [0, 1); for radii, triangular rolls and variations it shapes the distance from the center */
   easing?: Easing | EasingName | undefined
 }
 export type RollItemOptions<Item> = RollOptions & {
@@ -34,6 +34,10 @@ export type RollItemOptions<Item> = RollOptions & {
   weights?: ((item: Item, index: number) => number) | ReadonlyArray<number> | undefined
 }
 
+const defaultTriangularOptions: RollOptions = {
+  // With linearly decreasing density, the probability of going farther than a fraction d of the way is (1 − d)².
+  easing: t => 1 - Math.sqrt(1 - t),
+}
 const defaultWarmup = 10
 const isId = (value: unknown): value is StableId => typeof value === 'number' || typeof value === 'string'
 const isIdList = (id: Arrayable<StableId>): id is ReadonlyArray<StableId> => Array.isArray(id)
@@ -193,6 +197,25 @@ export default class StableRandom {
       return (stream.boolean() ? -distance : distance) + 0
     }
     return (this.roll() * 2 - 1) * reach + 0
+  }
+
+  /**
+   * Rolls from `center` toward `floor` or `ceiling` with equal odds, regardless of each side’s length.
+   * The default density falls linearly toward either end. An explicit easing replaces the distance curve on both sides.
+   */
+  rollTriangular(floor: number, center: number, ceiling: number, options?: RollOptions) {
+    if (!Number.isFinite(floor) || !Number.isFinite(center) || !Number.isFinite(ceiling) || floor > center || center > ceiling) {
+      throw new RangeError(`Expected finite values with floor ≤ center ≤ ceiling, got ${floor}, ${center} and ${ceiling}.`)
+    }
+    const offset = this.rollRadius(1, options?.easing === undefined ? defaultTriangularOptions : options)
+    const edge = offset < 0 ? floor : ceiling
+    const distance = Math.abs(offset)
+    if (distance === 1) {
+      return edge
+    }
+    // Opposite signs can make the difference overflow even when both endpoints are finite.
+    const span = edge - center
+    return Number.isFinite(span) ? center + span * distance : center * (1 - distance) + edge * distance
   }
 
   /** independent draws with replacement, in draw order */

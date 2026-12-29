@@ -155,6 +155,34 @@ test('radius easing stays between the center and the full radius', () => {
     expect(() => random.rollRadius(8, {easing: () => value})).toThrow(RangeError)
   }
 })
+test('triangular rolls mirror the distance from the center even when the sides differ in length', () => {
+  const random = make()
+  for (let i = 0; i < 32; i++) {
+    const edge = random.rollRadius(1, {easing: () => 1}) < 0 ? 2 : 34
+    const t = random.roll()
+    expect(random.rollTriangular(2, 10, 34)).toBe(10 + (edge - 10) * (1 - Math.sqrt(1 - t)))
+    expect(random.rollTriangular(2, 10, 34, {easing: 'cubicIn'})).toBe(10 + (edge - 10) * cubicIn(t))
+    expect(random.rollTriangular(2, 10, 34, {easing: () => 0.25})).toBe(edge === 2 ? 8 : 16)
+    random.next()
+  }
+})
+test('triangular rolls clamp to the center and exact endpoints and allow a side of length zero', () => {
+  const random = make()
+  expect(random.rollTriangular(2, 10, 34, {easing: () => -1})).toBe(10)
+  expect(random.rollTriangular(7, 7, 7)).toBe(7)
+  const edges = acrossIndexes(16, rng => rng.rollTriangular(0.1, 1, 3, {easing: () => 2}))
+  expect(new Set(edges)).toEqual(new Set([0.1, 3]))
+  const max = Number.MAX_VALUE
+  const halfway = acrossIndexes(16, rng => rng.rollTriangular(-max, max, max, {easing: () => 0.5}))
+  expect(new Set(halfway)).toEqual(new Set([0, max]))
+})
+test('triangular rolls require ordered finite bounds and a finite easing result', () => {
+  const random = make()
+  for (const [floor, center, ceiling] of [[2, 1, 3], [1, 3, 2], [-Infinity, 0, 1], [0, Number.NaN, 1], [0, 1, Infinity]] as const) {
+    expect(() => random.rollTriangular(floor, center, ceiling)).toThrow(RangeError)
+  }
+  expect(() => random.rollTriangular(1, 2, 3, {easing: () => Infinity})).toThrow(RangeError)
+})
 test('variation centers the same radius roll on the given base', () => {
   const random = make()
   const options: RollOptions = {easing: cubicIn}
